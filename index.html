@@ -1,0 +1,468 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QuickDish — Fine Digital Menu</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            serif: ['"Playfair Display"', 'Georgia', 'serif'],
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            gold: {
+              300: '#e8cf7d',
+              400: '#d4af37',
+              500: '#b89428',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Inter', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .glass {
+      background: rgba(12, 12, 14, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased pb-28 selection:bg-gold-400 selection:text-zinc-950">
+
+  <!-- Sticky Glass Header -->
+  <header class="glass sticky top-0 z-40 border-b border-white/10">
+    <div class="max-w-5xl mx-auto px-5 py-4 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-full border border-gold-400/50 bg-gold-400/10 flex items-center justify-center">
+          <span class="font-serif text-gold-400 font-semibold text-lg leading-none">Q</span>
+        </div>
+        <div>
+          <div class="flex items-center gap-2.5">
+            <h1 class="font-serif text-xl sm:text-2xl font-semibold tracking-wide text-white">QuickDish</h1>
+            <span id="tableBadge" class="hidden text-[10px] uppercase tracking-[0.18em] font-semibold bg-gold-400/15 text-gold-300 border border-gold-400/40 px-2.5 py-0.5 rounded-full"></span>
+          </div>
+          <p class="text-[11px] uppercase tracking-[0.2em] text-zinc-400">Scan &bull; Savor &bull; Order</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2.5">
+        <button id="qrBtn" class="text-xs font-medium tracking-wide text-zinc-200 hover:text-gold-300 bg-white/5 hover:bg-white/10 border border-white/10 hover:border-gold-400/40 px-3.5 py-2 rounded-full transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 013.75 9.375v-4.5zM3.75 14.625c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5a1.125 1.125 0 01-1.125-1.125v-4.5zM13.5 4.875c0-.621.504-1.125 1.125-1.125h4.5c.621 0 1.125.504 1.125 1.125v4.5c0 .621-.504 1.125-1.125 1.125h-4.5A1.125 1.125 0 0113.5 9.375v-4.5z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13.5 14.625h2.25v2.25H13.5v-2.25zM18 14.625h2.25v2.25H18v-2.25zM15.75 16.875H18v2.25h-2.25v-2.25zM13.5 19.125h2.25v2.25H13.5v-2.25zM18 19.125h2.25v2.25H18v-2.25z" />
+          </svg>
+          <span class="hidden sm:inline">Table QR</span>
+        </button>
+
+        <button id="cartBtn" class="text-xs font-semibold tracking-wide bg-gold-400 hover:bg-gold-300 text-zinc-950 px-4 py-2 rounded-full transition shadow-lg shadow-gold-400/15">
+          Order (<span id="cartCount">0</span>)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hero Banner -->
+  <section class="relative overflow-hidden border-b border-white/10">
+    <div class="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(212,175,55,0.16),transparent_48%),radial-gradient(circle_at_bottom_left,rgba(212,175,55,0.08),transparent_40%)]"></div>
+    <div class="max-w-5xl mx-auto px-5 py-12 sm:py-16 relative">
+      <p class="text-[11px] uppercase tracking-[0.28em] text-gold-400 font-medium mb-3">Chef's Table &bull; Curated Digital Menu</p>
+      <h2 class="font-serif text-3xl sm:text-5xl font-semibold text-white leading-tight max-w-2xl">
+        Crafted dishes, served straight to your table.
+      </h2>
+      <p class="text-sm sm:text-base text-zinc-400 mt-4 max-w-xl leading-relaxed">
+        Browse our seasonal West African and contemporary grill selections. Tap any dish to build your table order seamlessly.
+      </p>
+    </div>
+  </section>
+
+  <!-- Search & Category Filter -->
+  <main class="max-w-5xl mx-auto px-5 py-8 space-y-8">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div id="categoryBar" class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+        <!-- Populated by JS -->
+      </div>
+
+      <div class="relative w-full sm:w-72 shrink-0">
+        <svg class="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 100-15 7.5 7.5 0 000 15z" />
+        </svg>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Search dishes or flavors..."
+          class="w-full pl-10 pr-4 py-2.5 rounded-full border border-white/10 bg-zinc-900/90 text-sm text-zinc-100 placeholder-zinc-500 focus:outline-none focus:border-gold-400/60 focus:ring-1 focus:ring-gold-400/30 transition"
+        />
+      </div>
+    </div>
+
+    <!-- Menu Grid -->
+    <section id="menuGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Populated by JS -->
+    </section>
+  </main>
+
+  <!-- Floating Bottom Order Bar -->
+  <div id="floatingBar" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-30 w-[calc(100%-2.5rem)] max-w-md hidden">
+    <button id="floatingCartBtn" class="w-full glass border border-gold-400/40 rounded-full px-5 py-3.5 flex items-center justify-between shadow-2xl shadow-black/70 hover:border-gold-400 transition">
+      <div class="flex items-center gap-3">
+        <span id="floatCount" class="w-6 h-6 rounded-full bg-gold-400 text-zinc-950 text-xs font-bold flex items-center justify-center">0</span>
+        <span class="text-sm font-medium text-white">View Table Order</span>
+      </div>
+      <span id="floatTotal" class="text-sm font-semibold text-gold-300">$0.00</span>
+    </button>
+  </div>
+
+  <!-- Slide-Over Order Drawer -->
+  <div id="cartModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm z-50 hidden justify-end">
+    <div class="bg-zinc-950 border-l border-white/10 w-full max-w-md h-full flex flex-col shadow-2xl">
+      <div class="px-6 py-5 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="font-serif text-xl font-semibold text-white">Your Table Order</h2>
+          <p id="drawerTableLabel" class="text-xs text-zinc-400 mt-0.5">Prototype demo session</p>
+        </div>
+        <button id="closeCart" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xl leading-none transition">&times;</button>
+      </div>
+
+      <div id="cartItems" class="flex-1 overflow-y-auto px-6 py-5 space-y-4"></div>
+
+      <div class="px-6 py-5 border-t border-white/10 bg-zinc-900/40 space-y-4">
+        <div class="space-y-1.5 text-sm">
+          <div class="flex justify-between text-zinc-400">
+            <span>Subtotal</span>
+            <span id="cartSubtotal">$0.00</span>
+          </div>
+          <div class="flex justify-between font-semibold text-white text-base pt-2 border-t border-white/10">
+            <span>Estimated Total</span>
+            <span id="cartTotal" class="text-gold-300">$0.00</span>
+          </div>
+        </div>
+        <button id="placeOrderBtn" class="w-full bg-gold-400 hover:bg-gold-300 text-zinc-950 font-semibold text-sm tracking-wide py-3.5 rounded-full transition shadow-lg shadow-gold-400/20">
+          Confirm Table Order
+        </button>
+        <p id="orderMsg" class="text-xs text-center text-emerald-400 font-medium hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Printable Table QR Modal -->
+  <div id="qrModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden items-center justify-center p-5">
+    <div class="bg-zinc-950 border border-gold-400/30 w-full max-w-sm rounded-3xl p-6 text-center space-y-5 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <div class="text-left">
+          <h2 class="font-serif text-xl font-semibold text-white">Table QR Code</h2>
+          <p class="text-[11px] uppercase tracking-[0.18em] text-gold-400">Scan to Open Menu</p>
+        </div>
+        <button id="closeQr" class="w-8 h-8 rounded-full bg-white/5 hover:bg-white/10 text-zinc-300 hover:text-white flex items-center justify-center text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="flex items-center justify-center gap-2">
+        <label for="qrTableInput" class="text-xs text-zinc-400">Table #</label>
+        <input id="qrTableInput" type="number" min="1" placeholder="e.g. 5" class="w-24 px-3 py-1.5 rounded-full bg-zinc-900 border border-white/15 text-xs text-center text-white focus:outline-none focus:border-gold-400" />
+        <button id="updateQrBtn" class="text-xs font-medium bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-full transition">Update</button>
+      </div>
+
+      <div class="bg-white rounded-2xl p-4 inline-flex justify-center shadow-inner">
+        <div id="qrcode"></div>
+      </div>
+
+      <p id="qrUrlText" class="text-[11px] text-zinc-400 break-all px-2"></p>
+      <p class="text-[11px] text-zinc-500">Print and place on each table. Guests scan directly to this URL.</p>
+    </div>
+  </div>
+
+  <script>
+    const params = new URLSearchParams(window.location.search);
+    const tableNum = params.get("table");
+    if (tableNum) {
+      const badge = document.getElementById("tableBadge");
+      badge.textContent = `Table ${tableNum}`;
+      badge.classList.remove("hidden");
+      document.getElementById("drawerTableLabel").textContent = `Serving Table ${tableNum}`;
+      document.getElementById("qrTableInput").value = tableNum;
+    }
+
+    const MENU = [
+      {
+        id: 1,
+        name: "Char-Grilled Tilapia & Plantain",
+        cat: "Mains",
+        price: 12.50,
+        tag: "Signature",
+        desc: "Whole coastal tilapia seared over open flame, paired with smoky pepper relish and golden fried plantains.",
+        img: "./images/tilapia.svg"
+      },
+      {
+        id: 2,
+        name: "Smoky Jollof Rice Bowl",
+        cat: "Mains",
+        price: 9.00,
+        tag: "Popular",
+        desc: "Firewood-style jollof rice topped with herb-roasted chicken, charred scallions, and crisp house slaw.",
+        img: "./images/jollof.svg"
+      },
+      {
+        id: 3,
+        name: "Slow-Simmered Cassava Leaf",
+        cat: "Mains",
+        price: 10.50,
+        tag: "House Classic",
+        desc: "Rich, velvety cassava leaf stew braised with tender beef and aromatic palm oil, served with jasmine rice.",
+        img: "./images/cassava.svg"
+      },
+      {
+        id: 4,
+        name: "Ginger-Chili Crispy Wings",
+        cat: "Starters",
+        price: 6.50,
+        tag: "Spicy",
+        desc: "Six double-crisp wings glazed in crushed ginger, roasted garlic, and warm Scotch bonnet honey.",
+        img: "./images/wings.svg"
+      },
+      {
+        id: 5,
+        name: "Caramelized Plantain Bites",
+        cat: "Starters",
+        price: 4.50,
+        tag: "Vegan",
+        desc: "Sweet ripe plantains crisped to perfection with flaky sea salt and roasted pepper dip.",
+        img: "./images/plantain.svg"
+      },
+      {
+        id: 6,
+        name: "Hibiscus Ginger Fizz",
+        cat: "Drinks",
+        price: 3.50,
+        tag: "Chilled",
+        desc: "Ruby bissap infusion brightened with pressed ginger root, fresh lime, and sparkling water.",
+        img: "./images/hibiscus.svg"
+      },
+      {
+        id: 7,
+        name: "Golden Mango Velvet",
+        cat: "Drinks",
+        price: 4.00,
+        tag: "Fresh",
+        desc: "Sun-ripened mango blended with silky yogurt, crushed ice, and a delicate touch of wildflower honey.",
+        img: "./images/mango.svg"
+      },
+      {
+        id: 8,
+        name: "Coconut Pineapple Tart",
+        cat: "Desserts",
+        price: 5.00,
+        tag: "Warm",
+        desc: "Buttery flaky pastry filled with spiced caramelized pineapple and topped with toasted coconut ribbons.",
+        img: "./images/tart.svg"
+      }
+    ];
+
+    const categories = ["All", ...new Set(MENU.map(m => m.cat))];
+    let activeCat = "All";
+    let cart = {};
+
+    const categoryBar = document.getElementById("categoryBar");
+    const menuGrid = document.getElementById("menuGrid");
+    const searchInput = document.getElementById("searchInput");
+    const cartCount = document.getElementById("cartCount");
+    const floatCount = document.getElementById("floatCount");
+    const floatTotal = document.getElementById("floatTotal");
+    const floatingBar = document.getElementById("floatingBar");
+    const cartItems = document.getElementById("cartItems");
+    const cartSubtotal = document.getElementById("cartSubtotal");
+    const cartTotal = document.getElementById("cartTotal");
+    const orderMsg = document.getElementById("orderMsg");
+
+    function renderCategories() {
+      categoryBar.innerHTML = categories.map(cat => `
+        <button data-cat="${cat}" class="cat-btn px-4 py-2 rounded-full text-xs font-medium tracking-wide whitespace-nowrap transition border ${
+          cat === activeCat
+            ? "bg-gold-400 text-zinc-950 border-gold-400 font-semibold"
+            : "bg-zinc-900/80 text-zinc-300 border-white/10 hover:border-gold-400/40 hover:text-white"
+        }">${cat}</button>
+      `).join("");
+      document.querySelectorAll(".cat-btn").forEach(btn => {
+        btn.onclick = () => { activeCat = btn.dataset.cat; renderCategories(); renderMenu(); };
+      });
+    }
+
+    function renderMenu() {
+      const q = searchInput.value.toLowerCase().trim();
+      const items = MENU.filter(item =>
+        (activeCat === "All" || item.cat === activeCat) &&
+        (item.name.toLowerCase().includes(q) || item.desc.toLowerCase().includes(q) || item.tag.toLowerCase().includes(q))
+      );
+
+      if (!items.length) {
+        menuGrid.innerHTML = `<p class="text-sm text-zinc-500 col-span-full text-center py-12">No dishes match your search.</p>`;
+        return;
+      }
+
+      menuGrid.innerHTML = items.map(item => `
+        <article class="group bg-zinc-900/60 border border-white/10 hover:border-gold-400/40 rounded-2xl overflow-hidden flex flex-col transition duration-300 shadow-lg shadow-black/40">
+          <div class="relative h-48 overflow-hidden bg-zinc-800">
+            <img src="${item.img}" alt="${item.name}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-cover group-hover:scale-105 transition duration-500" />
+            <div class="absolute inset-0 bg-gradient-to-t from-zinc-950/90 via-zinc-950/20 to-transparent"></div>
+            <span class="absolute top-3 left-3 text-[10px] uppercase tracking-[0.18em] font-semibold bg-zinc-950/75 backdrop-blur-md text-gold-300 border border-gold-400/30 px-2.5 py-1 rounded-full">
+              ${item.tag}
+            </span>
+            <span class="absolute bottom-3 right-4 font-serif text-xl font-semibold text-white">
+              $${item.price.toFixed(2)}
+            </span>
+          </div>
+
+          <div class="p-5 flex-1 flex flex-col justify-between gap-4">
+            <div>
+              <p class="text-[10px] uppercase tracking-[0.2em] text-zinc-500 mb-1">${item.cat}</p>
+              <h3 class="font-serif text-xl font-semibold text-white leading-snug">${item.name}</h3>
+              <p class="text-xs text-zinc-400 mt-2 leading-relaxed">${item.desc}</p>
+            </div>
+
+            <div class="flex items-center justify-between pt-2 border-t border-white/5">
+              <span class="text-[11px] text-zinc-500">${cart[item.id] ? `${cart[item.id]} in order` : 'Fresh to order'}</span>
+              <button data-id="${item.id}" class="add-btn text-xs font-semibold tracking-wide bg-white/10 hover:bg-gold-400 text-white hover:text-zinc-950 border border-white/15 hover:border-gold-400 px-4 py-2 rounded-full transition">
+                + Add to Order
+              </button>
+            </div>
+          </div>
+        </article>
+      `).join("");
+
+      document.querySelectorAll(".add-btn").forEach(btn => {
+        btn.onclick = () => addToCart(Number(btn.dataset.id));
+      });
+    }
+
+    function addToCart(id) {
+      cart[id] = (cart[id] || 0) + 1;
+      updateCartUI();
+      renderMenu();
+    }
+
+    function changeQty(id, delta) {
+      cart[id] = (cart[id] || 0) + delta;
+      if (cart[id] <= 0) delete cart[id];
+      updateCartUI();
+      renderMenu();
+    }
+
+    function updateCartUI() {
+      const entries = Object.entries(cart);
+      const count = entries.reduce((sum, [, qty]) => sum + qty, 0);
+      cartCount.textContent = count;
+      floatCount.textContent = count;
+
+      if (!entries.length) {
+        cartItems.innerHTML = `<div class="text-center py-16 space-y-2"><p class="font-serif text-lg text-zinc-300">Your order is empty</p><p class="text-xs text-zinc-500">Tap any dish from the menu to begin.</p></div>`;
+        cartSubtotal.textContent = "$0.00";
+        cartTotal.textContent = "$0.00";
+        floatTotal.textContent = "$0.00";
+        floatingBar.classList.add("hidden");
+        return;
+      }
+
+      let total = 0;
+      cartItems.innerHTML = entries.map(([id, qty]) => {
+        const item = MENU.find(m => m.id === Number(id));
+        const sub = item.price * qty;
+        total += sub;
+        return `
+          <div class="flex items-center gap-3 bg-zinc-900/80 border border-white/5 p-3 rounded-2xl">
+            <img src="${item.img}" alt="${item.name}" class="w-14 h-14 rounded-xl object-cover shrink-0" />
+            <div class="flex-1 min-w-0">
+              <p class="font-medium text-sm text-white truncate">${item.name}</p>
+              <p class="text-xs text-gold-300 mt-0.5">$${sub.toFixed(2)}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button onclick="changeQty(${item.id}, -1)" class="w-7 h-7 rounded-full bg-white/10 hover:bg-white/20 text-white font-semibold flex items-center justify-center">-</button>
+              <span class="w-4 text-center text-xs font-semibold">${qty}</span>
+              <button onclick="changeQty(${item.id}, 1)" class="w-7 h-7 rounded-full bg-gold-400 hover:bg-gold-300 text-zinc-950 font-semibold flex items-center justify-center">+</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const formatted = `$${total.toFixed(2)}`;
+      cartSubtotal.textContent = formatted;
+      cartTotal.textContent = formatted;
+      floatTotal.textContent = formatted;
+      floatingBar.classList.remove("hidden");
+    }
+
+    // Drawer Controls
+    const cartModal = document.getElementById("cartModal");
+    function openCart() {
+      orderMsg.classList.add("hidden");
+      cartModal.classList.replace("hidden", "flex");
+    }
+    document.getElementById("cartBtn").onclick = openCart;
+    document.getElementById("floatingCartBtn").onclick = openCart;
+    document.getElementById("closeCart").onclick = () => cartModal.classList.replace("flex", "hidden");
+    cartModal.addEventListener("click", e => { if (e.target === cartModal) cartModal.classList.replace("flex", "hidden"); });
+
+    document.getElementById("placeOrderBtn").onclick = () => {
+      if (!Object.keys(cart).length) return;
+      const where = tableNum ? ` for Table ${tableNum}` : "";
+      orderMsg.textContent = `Order confirmed${where}! (Prototype mode — no charge made.)`;
+      orderMsg.classList.remove("hidden");
+      cart = {};
+      updateCartUI();
+      renderMenu();
+    };
+
+    // QR Code Modal
+    const qrModal = document.getElementById("qrModal");
+    const qrContainer = document.getElementById("qrcode");
+    const qrUrlText = document.getElementById("qrUrlText");
+    const qrTableInput = document.getElementById("qrTableInput");
+
+    function buildQr() {
+      const base = new URL(window.location.href);
+      const t = qrTableInput.value.trim();
+      if (t) {
+        base.searchParams.set("table", t);
+      } else {
+        base.searchParams.delete("table");
+      }
+      const targetUrl = base.toString();
+      qrUrlText.textContent = targetUrl;
+      qrContainer.innerHTML = "";
+      new QRCode(qrContainer, {
+        text: targetUrl,
+        width: 184,
+        height: 184,
+        colorDark: "#09090b",
+        colorLight: "#ffffff"
+      });
+    }
+
+    document.getElementById("qrBtn").onclick = () => {
+      qrModal.classList.replace("hidden", "flex");
+      buildQr();
+    };
+    document.getElementById("updateQrBtn").onclick = buildQr;
+    document.getElementById("closeQr").onclick = () => qrModal.classList.replace("flex", "hidden");
+    qrModal.addEventListener("click", e => { if (e.target === qrModal) qrModal.classList.replace("flex", "hidden"); });
+
+    searchInput.addEventListener("input", renderMenu);
+    renderCategories();
+    renderMenu();
+    updateCartUI();
+  </script>
+</body>
+</html>
