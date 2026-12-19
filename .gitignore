@@ -1,2 +1,6 @@
+index.old.html
+index.pre-*.html
+*.py
+*.css
+images/_old/
 .vercel
-.DS_Store
