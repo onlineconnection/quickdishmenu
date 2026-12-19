@@ -504,5 +504,208 @@
     renderMenu();
     updateCartUI();
   </script>
+<style>
+  #trackBtn { display:inline-flex; align-items:center; gap:8px; background:transparent; color:#f4efe6; border:1px solid rgba(236,231,223,.25); border-radius:8px; padding:8px 12px; font-size:13px; font-weight:600; cursor:pointer; }
+  #trackBtn[hidden] { display:none; }
+  .qdt-dot { width:9px; height:9px; border-radius:50%; background:#c9ab6a; display:inline-block; }
+  @media (max-width:640px) { #qrBtn { display:none; } #trackBtn { padding:7px 10px; font-size:12px; } }
+  #qdtModal { position:fixed; inset:0; z-index:60; background:rgba(0,0,0,.72); display:flex; align-items:flex-end; justify-content:center; }
+  #qdtModal[hidden] { display:none; }
+  .qdt-sheet { background:#141311; border:1px solid rgba(236,231,223,.1); width:100%; max-width:460px; max-height:88dvh; overflow:auto; border-radius:16px 16px 0 0; padding:20px 18px calc(22px + env(safe-area-inset-bottom)); }
+  @media (min-width:641px) { #qdtModal { align-items:center; } .qdt-sheet { border-radius:12px; } }
+  .qdt-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; }
+  .qdt-head b { font-family:Fraunces,Georgia,serif; font-size:22px; color:#fff; }
+  #qdtClose { background:none; border:0; color:#b8b2a6; font-size:26px; line-height:1; cursor:pointer; padding:0 6px; }
+  .qdt-card { border:1px solid rgba(236,231,223,.1); border-radius:12px; padding:16px; margin-bottom:12px; }
+  .qdt-top { display:flex; justify-content:space-between; font-size:13px; color:#b8b2a6; }
+  .qdt-top b { color:#fff; font-size:16px; }
+  .qdt-steps { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; margin:16px 0 4px; }
+  .qdt-steps .s i { display:block; height:4px; border-radius:2px; background:#2a2824; }
+  .qdt-steps .s span { display:block; margin-top:8px; font-size:11px; color:#8f897d; }
+  .qdt-steps .s.on i { background:#c9ab6a; }
+  .qdt-steps .s.on span { color:#f4efe6; }
+  .qdt-steps .s.cur i { animation:qdp 1.4s ease infinite; }
+  .qdt-steps .s.cur span { color:#c9ab6a; font-weight:700; }
+  .qdt-steps .s.ok.on i { background:#6fcf97; }
+  @keyframes qdp { 50% { opacity:.4; } }
+  .qdt-msg { margin:14px 0 6px; font-size:16px; font-weight:600; }
+  .qdt-items { margin:0; font-size:13px; color:#b8b2a6; line-height:1.5; }
+  .qdt-link { background:none; border:0; color:#c9ab6a; font-size:13px; font-weight:600; text-decoration:underline; padding:10px 0 0; cursor:pointer; display:block; }
+</style>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+  import { getFirestore, doc, collection, setDoc, onSnapshot, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+  // ===== CONFIG: paste your Firebase values =====
+  const firebaseConfig = {
+    apiKey: "AIzaSyBQheO_3HO3EyQcBKRF7sMTCFjZ7Z1liqU",
+    authDomain: "quickdish-9592a.firebaseapp.com",
+    projectId: "quickdish-9592a",
+    appId: "1:154222953415:web:b5a938ff8591cbad090fe2"
+  };
+  // ==============================================
+
+  const LIVE = !firebaseConfig.apiKey.startsWith("PASTE");
+  const db = LIVE ? getFirestore(initializeApp(firebaseConfig)) : null;
+
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[c]));
+  const KEY = "qd_orders_v1";
+  const STEPS = [["new","Sent"],["preparing","Preparing"]];
+  const LABEL = { sending:"Sending", new:"Waiting", preparing:"Preparing", ready:"Preparing", served:"Enjoy", cancelled:"Cancelled" };
+  const MSG = {
+    sending:   "Sending your order to the kitchen...",
+    new:       "Order sent. Waiting for the kitchen to accept it.",
+    preparing: "The kitchen is preparing your food.",
+    ready:     "The kitchen is preparing your food.",
+    served:    "Enjoy your meal!",
+    cancelled: "This order was cancelled. Please speak to your server."
+  };
+  const COLORS = { sending:"#8f897d", new:"#c9ab6a", preparing:"#6fcf97", ready:"#6fcf97", served:"#6fcf97", cancelled:"#e5736b" };
+
+  let tracked = [];
+  if (LIVE) { try { tracked = JSON.parse(localStorage.getItem(KEY) || "[]").filter(o => Date.now() - o.at < 8 * 3600e3); } catch (e) {} }
+  const state = {};
+  const unsubs = {};
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(tracked)); } catch (e) {} };
+
+  // ----- UI -----
+  const btn = document.createElement("button");
+  btn.id = "trackBtn"; btn.hidden = true;
+  btn.innerHTML = '<span class="qdt-dot"></span><span id="trackLbl"></span>';
+  const anchor = $("qrBtn");
+  anchor.parentNode.insertBefore(btn, anchor);
+
+  const modal = document.createElement("div");
+  modal.id = "qdtModal"; modal.hidden = true;
+  modal.innerHTML = '<div class="qdt-sheet"><div class="qdt-head"><b>Your order</b><button id="qdtClose" aria-label="Close">&times;</button></div><div id="qdtBody"></div></div>';
+  document.body.appendChild(modal);
+
+  const openTracker = () => { modal.hidden = false; };
+  btn.onclick = openTracker;
+  $("qdtClose").onclick = () => { modal.hidden = true; };
+  modal.addEventListener("click", e => { if (e.target === modal) modal.hidden = true; });
+
+  function stOf(id) { const s = state[id] || {}; return s.pending ? "sending" : (s.status || "new"); }
+
+  function card(o) {
+    const st = stOf(o.id);
+    const idx = st === "sending" || st === "cancelled" ? -1 : st === "new" ? 0 : 1;
+    const final = st === "served" || st === "cancelled";
+    const bars = STEPS.map((x, i) => `<div class="s ${i <= idx ? "on" : ""} ${idx === 1 ? "ok" : ""} ${i === idx && !final ? "cur" : ""}"><i></i><span>${x[1]}</span></div>`).join("");
+    const time = new Date(o.at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+    return `<div class="qdt-card">
+      <div class="qdt-top"><b>${o.table ? "Table " + esc(o.table) : "Your order"}</b><span>${time}</span></div>
+      <div class="qdt-steps">${bars}</div>
+      <p class="qdt-msg" style="color:${st === "cancelled" ? "#e5736b" : (st === "new" || st === "sending" ? "#f4efe6" : "#6fcf97")}">${MSG[st]}</p>
+      <p class="qdt-items">${esc(o.summary)} &middot; $${Number(o.total).toFixed(2)}</p>
+      ${st === "sending" ? `<button class="qdt-link" data-wa="${esc(o.id)}">Stuck? Send via WhatsApp instead</button>` : ""}
+      ${final ? `<button class="qdt-link" data-dismiss="${esc(o.id)}">Dismiss</button>` : ""}
+    </div>`;
+  }
+
+  function render() {
+    const list = [...tracked].sort((a, b) => b.at - a.at);
+    btn.hidden = !list.length;
+    if (!list.length) { modal.hidden = true; return; }
+    const st = stOf(list[0].id);
+    $("trackLbl").textContent = LABEL[st];
+    btn.querySelector(".qdt-dot").style.background = COLORS[st];
+    btn.style.borderColor = COLORS[st];
+    $("qdtBody").innerHTML = list.map(card).join("");
+  }
+
+  $("qdtBody").addEventListener("click", e => {
+    const wa = e.target.closest("[data-wa]");
+    const dm = e.target.closest("[data-dismiss]");
+    if (wa) { const o = tracked.find(x => x.id === wa.dataset.wa); if (o) window.open(waLink(o.msg), "_blank"); }
+    if (dm) untrack(dm.dataset.dismiss);
+  });
+
+  // ----- tracking -----
+  function setState(id, status, pending) {
+    const prev = state[id];
+    state[id] = { status, pending: !!pending };
+    if (prev && !prev.pending && prev.status !== status && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    render();
+  }
+
+  function watch(id) {
+    if (unsubs[id]) return;
+    if (LIVE) {
+      unsubs[id] = onSnapshot(doc(db, "orders", id), snap => {
+        if (!snap.exists()) { untrack(id); return; }
+        setState(id, snap.data().status, snap.metadata.hasPendingWrites);
+      }, err => console.error(err));
+    } else {
+      unsubs[id] = () => {};
+      setState(id, "new", false);
+      setTimeout(() => setState(id, "preparing", false), 7000);
+      setTimeout(() => setState(id, "ready", false), 15000);
+      setTimeout(() => setState(id, "served", false), 25000);
+    }
+  }
+
+  function track(entry) { tracked.push(entry); save(); watch(entry.id); render(); }
+
+  function untrack(id) {
+    tracked = tracked.filter(o => o.id !== id);
+    if (unsubs[id]) { unsubs[id](); delete unsubs[id]; }
+    delete state[id];
+    save(); render();
+  }
+
+  tracked.forEach(o => watch(o.id));
+  render();
+
+  // ----- placing an order -----
+  const waText = (items, total, table) =>
+    (table ? "New QuickDish Order — Table " + table : "New QuickDish Order") +
+    "\n\n" + items.map(i => `- ${i.qty}x ${i.name} ($${(i.price * i.qty).toFixed(2)})`).join("\n") +
+    "\n\nTotal: $" + total.toFixed(2);
+  const waLink = m => `https://wa.me/${WAITER_WHATSAPP}?text=${encodeURIComponent(m)}`;
+
+  $("placeOrderBtn").onclick = async () => {
+    const entries = Object.entries(cart);
+    if (!entries.length) return;
+    const b = $("placeOrderBtn"), label = b.textContent;
+    b.disabled = true; b.textContent = "Sending...";
+
+    const items = entries.map(([id, qty]) => {
+      const it = MENU.find(m => m.id === Number(id));
+      return { name: it.name, qty, price: it.price };
+    });
+    const total = Number(items.reduce((s, i) => s + i.price * i.qty, 0).toFixed(2));
+    const t = parseInt(tableNum, 10);
+    const table = Number.isInteger(t) && t >= 1 && t <= 200 ? t : null;
+    const id = LIVE ? doc(collection(db, "orders")).id : "demo" + Date.now();
+    const msg = waText(items, total, table);
+
+    let result = "ok";
+    if (LIVE) {
+      try {
+        const w = setDoc(doc(db, "orders", id), { tableNumber: table, items, total, status: "new", createdAt: serverTimestamp() });
+        result = await Promise.race([w.then(() => "ok"), new Promise(r => setTimeout(() => r("slow"), 8000))]);
+        if (result === "slow") w.catch(() => untrack(id));
+      } catch (e) { console.error(e); result = "fail"; }
+    }
+
+    if (result === "fail") {
+      orderMsg.innerHTML = `Couldn't reach the kitchen. Try again, or <a href="${waLink(msg)}" target="_blank" rel="noopener" style="text-decoration:underline">send via WhatsApp</a>.`;
+      orderMsg.classList.remove("hidden");
+    } else {
+      track({ id, at: Date.now(), table, total, msg, summary: items.map(i => `${i.qty}× ${i.name}`).join(", ") });
+      cart = {};
+      updateCartUI();
+      renderMenu();
+      orderMsg.classList.add("hidden");
+      cartModal.classList.replace("flex", "hidden");
+      openTracker();
+    }
+    b.disabled = false; b.textContent = label;
+  };
+</script>
+
 </body>
 </html>
