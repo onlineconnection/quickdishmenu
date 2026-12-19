@@ -527,6 +527,8 @@
   .qdt-steps .s.cur i { animation:qdp 1.4s ease infinite; }
   .qdt-steps .s.cur span { color:#c9ab6a; font-weight:700; }
   .qdt-steps .s.ok.on i { background:#6fcf97; }
+  #qdtToast { position:fixed; top:calc(72px + env(safe-area-inset-top)); left:50%; transform:translate(-50%,-12px); z-index:70; background:#141311; border:1px solid #c9ab6a; border-radius:10px; padding:12px 16px; font-size:14px; font-weight:600; max-width:calc(100% - 24px); text-align:center; opacity:0; pointer-events:none; transition:opacity .25s, transform .25s; box-shadow:0 10px 30px -10px rgba(0,0,0,.8); }
+  #qdtToast.show { opacity:1; transform:translate(-50%,0); }
   @keyframes qdp { 50% { opacity:.4; } }
   .qdt-msg { margin:14px 0 6px; font-size:16px; font-weight:600; }
   .qdt-items { margin:0; font-size:13px; color:#b8b2a6; line-height:1.5; }
@@ -587,6 +589,18 @@
   $("qdtClose").onclick = () => { modal.hidden = true; };
   modal.addEventListener("click", e => { if (e.target === modal) modal.hidden = true; });
 
+  let toastTimer = null;
+  function toast(text, color) {
+    let t = $("qdtToast");
+    if (!t) { t = document.createElement("div"); t.id = "qdtToast"; document.body.appendChild(t); }
+    t.textContent = text;
+    t.style.borderColor = color;
+    t.style.color = color;
+    t.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove("show"), 5000);
+  }
+
   function stOf(id) { const s = state[id] || {}; return s.pending ? "sending" : (s.status || "new"); }
 
   function card(o) {
@@ -627,7 +641,10 @@
   function setState(id, status, pending) {
     const prev = state[id];
     state[id] = { status, pending: !!pending };
-    if (prev && !prev.pending && prev.status !== status && navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    if (prev && !prev.pending && prev.status !== status) {
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      toast(MSG[status] || "Order updated.", COLORS[status] || "#c9ab6a");
+    }
     render();
   }
 
@@ -701,7 +718,7 @@
       renderMenu();
       orderMsg.classList.add("hidden");
       cartModal.classList.replace("flex", "hidden");
-      openTracker();
+      toast("Order sent. Waiting for the kitchen.", "#c9ab6a");
     }
     b.disabled = false; b.textContent = label;
   };
