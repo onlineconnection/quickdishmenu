@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>QuickDish — Table QR Codes</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Inter, system-ui, sans-serif; background:#0c0b0a; color:#f4efe6; }
+    .bar { position:sticky; top:0; background:#0c0b0a; border-bottom:1px solid #2a2824; padding:14px 20px;
+           display:flex; gap:12px; align-items:center; flex-wrap:wrap; z-index:5; }
+    .bar b { font-size:18px; margin-right:auto; }
+    label { font-size:13px; color:#b8b2a6; }
+    input { width:80px; padding:9px 10px; border-radius:8px; border:1px solid #3a372f; background:#141311; color:#fff; font-size:15px; }
+    button { background:#c9ab6a; color:#0a0908; font-weight:700; border:0; border-radius:8px; padding:11px 18px; font-size:14px; cursor:pointer; }
+    button:hover { background:#d9bf80; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:20px; padding:24px; }
+    .card { background:#fff; color:#0a0908; border-radius:12px; padding:22px 18px; text-align:center; break-inside:avoid; page-break-inside:avoid; }
+    .brand { font-family:Georgia,serif; font-weight:700; font-size:20px; letter-spacing:-.01em; }
+    .qr { display:flex; justify-content:center; margin:14px 0 10px; }
+    .num { font-size:32px; font-weight:800; letter-spacing:.02em; }
+    .hint { font-size:12px; color:#555; margin-top:4px; letter-spacing:.14em; text-transform:uppercase; }
+    @media print {
+      body { background:#fff; }
+      .bar { display:none; }
+      .grid { grid-template-columns:repeat(2,1fr); gap:14px; padding:0; }
+      .card { border:1px solid #ccc; border-radius:0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <b>Table QR codes</b>
+    <label for="from">From</label><input id="from" type="number" min="1" value="1" />
+    <label for="to">To</label><input id="to" type="number" min="1" value="10" />
+    <button id="go">Generate</button>
+    <button id="print">Print</button>
+  </div>
+  <div class="grid" id="grid"></div>
+
+  <script>
+    const grid = document.getElementById("grid");
+    function build() {
+      const from = Math.max(1, parseInt(document.getElementById("from").value) || 1);
+      const to = Math.min(200, parseInt(document.getElementById("to").value) || from);
+      grid.innerHTML = "";
+      for (let t = from; t <= to; t++) {
+        const url = `${location.origin}/?table=${t}`;
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `<div class="brand">QuickDish</div><div class="qr"></div><div class="num">Table ${t}</div><div class="hint">Scan to order</div>`;
+        grid.appendChild(card);
+        new QRCode(card.querySelector(".qr"), { text: url, width: 170, height: 170, colorDark: "#0a0908", colorLight: "#ffffff" });
+      }
+    }
+    document.getElementById("go").onclick = build;
+    document.getElementById("print").onclick = () => window.print();
+    build();
+  </script>
+</body>
+</html>

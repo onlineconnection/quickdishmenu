@@ -280,6 +280,11 @@
       <div class="bg-white rounded-sm p-4 inline-flex justify-center"><div id="qrcode"></div></div>
 
       <p id="qrUrlText" class="text-[11px] text-mute break-all"></p>
+      <div style="display:flex;gap:8px">
+        <button id="mqCopy" class="mq-btn">Copy image</button>
+        <button id="mqDl" class="mq-btn">Download</button>
+        <button id="mqLink" class="mq-btn">Copy link</button>
+      </div>
       <p class="text-[11px] text-mute">Print and place on each table.</p>
     </div>
   </div>
@@ -724,5 +729,72 @@
   };
 </script>
 
+
+<style>
+  .mq-btn { flex:1; background:#c9ab6a; color:#0a0908; font-weight:700; border:0; border-radius:8px; padding:11px 6px; font-size:13px; cursor:pointer; }
+  .mq-btn:hover { background:#d9bf80; }
+</style>
+<script>
+(function () {
+  const $ = id => document.getElementById(id);
+  const link = () => $("qrUrlText").textContent;
+  const tno = () => ($("qrTableInput").value || "").trim();
+
+  function makePng() {
+    return new Promise((resolve, reject) => {
+      const holder = document.createElement("div");
+      holder.style.cssText = "position:fixed;left:-9999px;top:0";
+      document.body.appendChild(holder);
+      new QRCode(holder, { text: link(), width: 600, height: 600, colorDark: "#0a0908", colorLight: "#ffffff" });
+      const src = holder.querySelector("canvas");
+      if (!src) { holder.remove(); reject(new Error("no canvas")); return; }
+      const t = tno(), W = 760, H = t ? 960 : 860;
+      const c = document.createElement("canvas"); c.width = W; c.height = H;
+      const x = c.getContext("2d");
+      x.fillStyle = "#ffffff"; x.fillRect(0, 0, W, H);
+      x.textAlign = "center"; x.fillStyle = "#0a0908";
+      x.font = "700 56px Georgia, serif"; x.fillText("QuickDish", W / 2, 90);
+      x.drawImage(src, 80, 130, 600, 600);
+      if (t) { x.font = "800 90px Arial, sans-serif"; x.fillText("Table " + t, W / 2, 845); }
+      x.font = "600 30px Arial, sans-serif"; x.fillStyle = "#555555";
+      x.fillText("SCAN TO ORDER", W / 2, t ? 908 : 808);
+      holder.remove();
+      c.toBlob(b => b ? resolve(b) : reject(new Error("no blob")), "image/png");
+    });
+  }
+
+  function flash(btn, text) {
+    const old = btn.dataset.label || btn.textContent;
+    btn.dataset.label = old; btn.textContent = text;
+    clearTimeout(btn._t); btn._t = setTimeout(() => { btn.textContent = old; }, 1800);
+  }
+
+  $("mqCopy").onclick = async e => {
+    const b = e.currentTarget;
+    try {
+      if (!navigator.clipboard || !window.ClipboardItem) { flash(b, "Use Download"); return; }
+      await navigator.clipboard.write([new ClipboardItem({ "image/png": makePng() })]);
+      flash(b, "Copied");
+    } catch (err) { console.error(err); flash(b, "Failed"); }
+  };
+  $("mqDl").onclick = async e => {
+    const b = e.currentTarget;
+    try {
+      const blob = await makePng();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "quickdish-table-" + (tno() || "menu") + ".png";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      flash(b, "Saved");
+    } catch (err) { console.error(err); flash(b, "Failed"); }
+  };
+  $("mqLink").onclick = async e => {
+    const b = e.currentTarget;
+    try { await navigator.clipboard.writeText(link()); flash(b, "Copied"); }
+    catch (err) { console.error(err); flash(b, "Failed"); }
+  };
+})();
+</script>
 </body>
 </html>
